@@ -427,6 +427,8 @@
         </div>
         <div class="header-actions">
           <button onclick="openGenerateModal()" class="btn-sm" style="background: linear-gradient(135deg, #6366f1, #4f46e5); color: white; border: none; box-shadow: 0 2px 8px rgba(99, 102, 241, 0.4); cursor: pointer; padding: 7px 14px; font-weight: 600;">➕ Buat Kartu Baru</button>
+          <input type="file" id="importJsonInput" accept=".json,application/json" style="display:none" />
+          <button type="button" onclick="document.getElementById('importJsonInput').click()" class="btn-sm btn-outline" title="Impor backup data.json dari cPanel">📤 Impor Backup</button>
           <a href="/api/admin/export-csv" class="btn-sm btn-success">📥 Ekspor CSV</a>
           <a href="/admin/logout" class="btn-sm btn-logout">Logout</a>
         </div>
@@ -825,6 +827,39 @@
       function escapeHtml(s) {
         return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
       }
+
+      // Impor backup data.json dari cPanel
+      document.getElementById('importJsonInput').addEventListener('change', async function (e) {
+        const file = e.target.files[0];
+        e.target.value = '';
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const parsed = JSON.parse(text);
+          if (!parsed || !Array.isArray(parsed.cards)) {
+            return alert('File tidak valid: harus berupa backup data.json ReviewKita.');
+          }
+          const bizCount = Array.isArray(parsed.businesses) ? parsed.businesses.length : 0;
+          if (!confirm(`Impor ${parsed.cards.length} kartu dan ${bizCount} bisnis ke database?\nKartu yang kodenya sudah ada akan dilewati.`)) {
+            return;
+          }
+          const res = await fetch('/api/admin/import-json', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: text
+          });
+          const data = await res.json();
+          if (data.success) {
+            fetchCards();
+            fetchStats();
+            showToast(`📤 Impor selesai: +${data.cards} kartu, +${data.businesses} bisnis, +${data.events} log`);
+          } else {
+            alert('Gagal impor: ' + (data.message || 'Server error'));
+          }
+        } catch (err) {
+          alert('Gagal membaca file JSON: ' + err.message);
+        }
+      });
 
       // Init
       fetchStats();

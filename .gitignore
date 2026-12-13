@@ -36,3 +36,6 @@ tmp/
 stderr.log
 # Data kartu & bisnis (hidup di server, jangan di-commit)
 database/data.json
+
+# Vercel
+.vercel
